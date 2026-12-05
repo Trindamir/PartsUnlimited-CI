@@ -19,17 +19,19 @@ jobs:
     # (аналог Demands / Capabilities агента).
     runs-on: [ self-hosted, Windows, X64, dotnet ]
 
+    # На компьютере с раннером политика выполнения PowerShell = Restricted,
+    # поэтому команды шагов выполняются в cmd (системные настройки не меняем).
+    defaults:
+      run:
+        shell: cmd
+
     steps:
       - name: Сведения о раннере (возможности)
-        shell: powershell
-        # Windows PowerShell 5.1 читает скрипт без BOM в кодировке ANSI,
-        # поэтому выводимый текст здесь на латинице.
         run: |
-          Write-Host "Runner name: $env:RUNNER_NAME"
-          Write-Host "OS / arch:   $env:RUNNER_OS / $env:RUNNER_ARCH"
-          Write-Host "Computer:    $env:COMPUTERNAME"
-          Write-Host "Workspace:   $env:RUNNER_WORKSPACE"
-          Write-Host "PowerShell:  $($PSVersionTable.PSVersion)"
+          echo Runner name: %RUNNER_NAME%
+          echo OS / arch:   %RUNNER_OS% / %RUNNER_ARCH%
+          echo Computer:    %COMPUTERNAME%
+          echo Workspace:   %RUNNER_WORKSPACE%
 
       - name: Получение исходного кода
         uses: actions/checkout@v4
