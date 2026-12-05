@@ -1,0 +1,59 @@
+# Тема 4.0. Сборка на собственном обработчике (self-hosted runner),
+# аналог локального агента Azure Pipelines из пула Default.
+name: CI (self-hosted runner)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  BUILD_CONFIGURATION: Release
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Сборка на локальном раннере
+    # «Потребности» конвейера: задание уйдёт только раннеру с такими метками
+    # (аналог Demands / Capabilities агента).
+    runs-on: [ self-hosted, Windows, X64, dotnet ]
+
+    steps:
+      - name: Сведения о раннере (возможности)
+        shell: powershell
+        # Windows PowerShell 5.1 читает скрипт без BOM в кодировке ANSI,
+        # поэтому выводимый текст здесь на латинице.
+        run: |
+          Write-Host "Runner name: $env:RUNNER_NAME"
+          Write-Host "OS / arch:   $env:RUNNER_OS / $env:RUNNER_ARCH"
+          Write-Host "Computer:    $env:COMPUTERNAME"
+          Write-Host "Workspace:   $env:RUNNER_WORKSPACE"
+          Write-Host "PowerShell:  $($PSVersionTable.PSVersion)"
+
+      - name: Получение исходного кода
+        uses: actions/checkout@v4
+
+      - name: Установка .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Восстановление пакетов NuGet
+        run: dotnet restore PartsUnlimited.sln
+
+      - name: Сборка решения
+        run: dotnet build PartsUnlimited.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
+
+      - name: Запуск тестов
+        run: dotnet test PartsUnlimited.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --logger "GitHubActions"
+
+      - name: Публикация сайта
+        run: dotnet publish src/PartsUnlimited.Web/PartsUnlimited.Web.csproj --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --output publish
+
+      - name: Сохранение артефакта сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: PartsUnlimited-web-selfhosted
+          path: publish
+          retention-days: 7
