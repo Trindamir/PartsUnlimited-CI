@@ -36,8 +36,12 @@ jobs:
       - name: Получение исходного кода
         uses: actions/checkout@v4
 
+      # Раннер работает без прав администратора, поэтому SDK ставится
+      # не в C:\Program Files\dotnet, а в кэш инструментов раннера.
       - name: Установка .NET SDK
         uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}\dotnet
         with:
           dotnet-version: 8.0.x
 
