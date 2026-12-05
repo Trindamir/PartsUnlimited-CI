@@ -1,8 +1,12 @@
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using PartsUnlimited.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+// Выводить кириллицу в HTML как есть, а не в виде сущностей &#x...;
+builder.Services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
 builder.Services.AddSingleton<IProductCatalog, ProductCatalog>();
 
 var app = builder.Build();
