@@ -1,0 +1,63 @@
+# Тема 4.1. Непрерывная интеграция (аналог конвейера сборки ASP.NET в Azure Pipelines).
+# Запускается на облачном раннере GitHub (аналог агента, размещённого в Microsoft).
+name: CI (GitHub-hosted)
+
+# «Триггеры»: сборка при каждом push/PR в main + ручной запуск.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+# «Переменные»: конфигурация сборки (аналог вкладки Variables).
+env:
+  BUILD_CONFIGURATION: Release
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Сборка и тесты
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v4
+
+      - name: Установка .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Восстановление пакетов NuGet
+        run: dotnet restore PartsUnlimited.sln
+
+      - name: Сборка решения
+        run: dotnet build PartsUnlimited.sln --configuration $BUILD_CONFIGURATION --no-restore
+
+      - name: Запуск тестов
+        run: >
+          dotnet test PartsUnlimited.sln --configuration $BUILD_CONFIGURATION --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --logger "GitHubActions"
+          --results-directory TestResults
+
+      - name: Публикация сайта
+        run: dotnet publish src/PartsUnlimited.Web/PartsUnlimited.Web.csproj --configuration $BUILD_CONFIGURATION --no-build --output publish
+
+      # «Хранение» (Retention): артефакты хранятся 14 дней.
+      - name: Сохранение артефакта сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: PartsUnlimited-web
+          path: publish
+          retention-days: 14
+
+      - name: Сохранение результатов тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 14
