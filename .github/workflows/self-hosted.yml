@@ -52,7 +52,24 @@ jobs:
         run: dotnet build PartsUnlimited.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
 
       - name: Запуск тестов
-        run: dotnet test PartsUnlimited.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --logger "GitHubActions"
+        run: dotnet test PartsUnlimited.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --logger "GitHubActions" --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      # Отчёт тестов сохраняется на компьютере с раннером в C:\actions-runner\test-results
+      # (рабочая папка перезаписывается при каждой сборке, а эта — нет).
+      - name: Сохранение отчёта тестов на компьютере раннера
+        if: always()
+        run: |
+          if not exist C:\actions-runner\test-results mkdir C:\actions-runner\test-results
+          if exist TestResults\test-results.trx copy /Y TestResults\test-results.trx C:\actions-runner\test-results\run-%GITHUB_RUN_NUMBER%.trx
+          dir C:\actions-runner\test-results
+
+      - name: Сохранение результатов тестов (артефакт)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-selfhosted
+          path: TestResults
+          retention-days: 7
 
       - name: Публикация сайта
         run: dotnet publish src/PartsUnlimited.Web/PartsUnlimited.Web.csproj --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --output publish
